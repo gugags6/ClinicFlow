@@ -1,0 +1,76 @@
+{
+  "name": "clinicflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ClinicFlow — clinic management platform with a constraint-based scheduling engine and a concurrency-safe booking store",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gugags6/ClinicFlow.git"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:reset": "prisma migrate reset --force",
+    "test": "node scripts/vitest.mjs run --project unit",
+    "test:integration": "node scripts/vitest.mjs run --project integration",
+    "test:e2e": "playwright test",
+    "test:all": "npm run test && npm run test:integration && npm run stress && npm run test:e2e",
+    "postinstall": "prisma generate",
+    "test:watch": "node scripts/vitest.mjs --project unit",
+    "db:setup": "tsx scripts/db-setup.ts",
+    "worker": "tsx src/worker/index.ts",
+    "stress": "tsx scripts/stress-booking.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.9.2",
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "clsx": "^2.1.1",
+    "next": "^16.4.6",
+    "next-auth": "^5.0.0-beta.32",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "1.65",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "pg": "^8.23.1",
+    "postcss": "^8.5.34",
+    "prettier": "^3.10.1",
+    "prisma": "^6.19.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.19.3": true
+  }
+}

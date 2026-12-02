@@ -1,0 +1,80 @@
+# OPTIONAL container setup. ClinicFlow does not require Docker: the documented default is a native
+# PostgreSQL installation with Node running the app, the worker and the tests directly (see README).
+#
+#   docker compose up -d                  -> PostgreSQL only (app/worker/tests run on the host)
+#   docker compose --profile app up -d    -> also builds and runs the app and the background worker
+#
+# Credentials below are development defaults only.
+name: clinicflow
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clinicflow
+      POSTGRES_PASSWORD: clinicflow
+      POSTGRES_DB: clinicflow
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinicflow -d clinicflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot job: applies migrations and seeds fictional demo data.
+  migrate:
+    profiles: ["app"]
+    build:
+      context: .
+      target: builder
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    environment:
+      DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
+      SEED_CLINIC_TIMEZONE: ${SEED_CLINIC_TIMEZONE:-America/New_York}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Demo-Password-123}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    ports:
+      - "${APP_HOST_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
+      AUTH_TRUST_HOST: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Background worker: delivers queued notifications (mock email/SMS transports → JSONL files).
+  worker:
+    profiles: ["app"]
+    build:
+      context: .
+      target: builder
+    command: npx tsx src/worker/index.ts
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
+      NOTIFICATION_TRANSPORT: mock
+      MOCK_OUTBOX_DIR: /app/.data/mock-outbox
+    volumes:
+      - mockoutbox:/app/.data/mock-outbox
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  mockoutbox:

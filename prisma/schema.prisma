@@ -1,0 +1,331 @@
+// ClinicFlow database schema.
+//
+// Design notes
+// - Every operational record belongs to a Clinic (clinicId). The initial version runs a single clinic,
+//   but the foreign keys make multi-clinic / tenant isolation an additive change later.
+// - Appointment times are stored as UTC instants (timestamptz). Professional availability is stored as
+//   minutes-of-day in the clinic's local timezone (Clinic.timezone).
+// - Double-booking of professionals and rooms is additionally prevented at the database level by
+//   PostgreSQL exclusion constraints (see migration `..._appointment_exclusion_constraints`), which
+//   Prisma cannot express in this file.
+// - Background work (patient notifications) uses Notification as a PostgreSQL-backed job queue
+//   (transactional outbox + FOR UPDATE SKIP LOCKED), so no external broker such as Redis is required.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  RECEPTIONIST
+  PROFESSIONAL
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum AppointmentType {
+  CONSULTATION
+  FOLLOW_UP
+  PROCEDURE
+  EXAMINATION
+}
+
+model Clinic {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  timezone  String   @default("UTC")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  users         User[]
+  patients      Patient[]
+  professionals Professional[]
+  specialties   Specialty[]
+  rooms         Room[]
+  appointments  Appointment[]
+  activityLogs  ActivityLog[]
+  notifications Notification[]
+  waitlist      WaitlistEntry[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  clinicId     String
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  clinic              Clinic          @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  professional        Professional?
+  createdAppointments Appointment[]   @relation("AppointmentCreatedBy")
+  activityLogs        ActivityLog[]
+  waitlistCreated     WaitlistEntry[] @relation("WaitlistCreatedBy")
+
+  @@index([clinicId, role])
+}
+
+model Patient {
+  id          String   @id @default(cuid())
+  clinicId    String
+  fullName    String
+  email       String?
+  phone       String
+  dateOfBirth DateTime @db.Date
+  notes       String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  clinic        Clinic          @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  appointments  Appointment[]
+  notifications Notification[]
+  waitlist      WaitlistEntry[]
+
+  // NULL emails are distinct in PostgreSQL, so several patients without email are allowed.
+  @@unique([clinicId, email])
+  @@index([clinicId, fullName])
+  @@index([clinicId, phone])
+}
+
+model Specialty {
+  id          String   @id @default(cuid())
+  clinicId    String
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  clinic        Clinic          @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  professionals Professional[]
+  waitlist      WaitlistEntry[]
+
+  @@unique([clinicId, name])
+}
+
+model Professional {
+  id                     String   @id @default(cuid())
+  clinicId               String
+  // Every professional is backed by exactly one login account (role PROFESSIONAL).
+  // Name and email live on User to avoid duplication.
+  userId                 String   @unique
+  licenseNumber          String?
+  phone                  String?
+  bio                    String?
+  defaultDurationMinutes Int      @default(30)
+  createdAt              DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @db.Timestamptz(3)
+
+  clinic       Clinic                     @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  user         User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  specialties  Specialty[]
+  availability ProfessionalAvailability[]
+  appointments Appointment[]
+  waitlist     WaitlistEntry[]
+
+  @@unique([clinicId, licenseNumber])
+  @@index([clinicId])
+}
+
+// A recurring weekly working window, e.g. Monday 09:00–12:00. Several windows per day are allowed
+// (morning / afternoon) as long as they do not overlap; that rule is enforced by the service layer.
+model ProfessionalAvailability {
+  id             String   @id @default(cuid())
+  professionalId String
+  // 0 = Sunday … 6 = Saturday (JavaScript Date#getDay convention)
+  weekday        Int      @db.SmallInt
+  // Minutes from local midnight in the clinic timezone, e.g. 540 = 09:00
+  startMinute    Int      @db.SmallInt
+  endMinute      Int      @db.SmallInt
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@unique([professionalId, weekday, startMinute])
+  @@index([professionalId, weekday])
+}
+
+model Room {
+  id          String   @id @default(cuid())
+  clinicId    String
+  name        String
+  description String?
+  floor       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  clinic       Clinic        @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+
+  @@unique([clinicId, name])
+}
+
+model Appointment {
+  id                 String            @id @default(cuid())
+  clinicId           String
+  patientId          String
+  professionalId     String
+  roomId             String?
+  startsAt           DateTime          @db.Timestamptz(3)
+  endsAt             DateTime          @db.Timestamptz(3)
+  status             AppointmentStatus @default(SCHEDULED)
+  type               AppointmentType
+  notes              String?
+  cancellationReason String?
+  confirmedAt        DateTime?         @db.Timestamptz(3)
+  checkedInAt        DateTime?         @db.Timestamptz(3)
+  startedAt          DateTime?         @db.Timestamptz(3)
+  completedAt        DateTime?         @db.Timestamptz(3)
+  cancelledAt        DateTime?         @db.Timestamptz(3)
+  createdById        String?
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+
+  clinic       Clinic       @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient      Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  room         Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  notifications Notification[]
+  waitlistEntry WaitlistEntry?
+
+  @@index([clinicId, startsAt])
+  @@index([professionalId, startsAt])
+  @@index([roomId, startsAt])
+  @@index([patientId, startsAt])
+  @@index([clinicId, status])
+}
+
+// Append-only audit trail of business actions; feeds the dashboard "recent activity" panel and is the
+// natural hook point for future notification processing.
+model ActivityLog {
+  id         String   @id @default(cuid())
+  clinicId   String
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  actor  User?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([clinicId, createdAt])
+  @@index([entityType, entityId])
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationType {
+  APPOINTMENT_SCHEDULED
+  APPOINTMENT_RESCHEDULED
+  APPOINTMENT_CANCELLED
+  APPOINTMENT_REMINDER
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+// Transactional outbox and job queue in one table. Rows are written in the same transaction as the
+// business change that causes them; the background worker claims due rows with
+// FOR UPDATE SKIP LOCKED, delivers them through a transport adapter (mocked in this version) and
+// retries with exponential backoff.
+model Notification {
+  id                String              @id @default(cuid())
+  clinicId          String
+  appointmentId     String?
+  patientId         String?
+  channel           NotificationChannel
+  type              NotificationType
+  recipient         String
+  subject           String?
+  body              String
+  status            NotificationStatus  @default(PENDING)
+  attempts          Int                 @default(0)
+  maxAttempts       Int                 @default(5)
+  runAt             DateTime            @default(now()) @db.Timestamptz(3)
+  lockedAt          DateTime?           @db.Timestamptz(3)
+  lockedBy          String?
+  lastError         String?
+  providerMessageId String?
+  sentAt            DateTime?           @db.Timestamptz(3)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
+
+  clinic      Clinic       @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  patient     Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([status, runAt])
+  @@index([appointmentId])
+}
+
+enum WaitlistStatus {
+  WAITING
+  SCHEDULED
+  CANCELLED
+}
+
+// A patient waiting for an appointment. The allocation engine places waiting entries into free
+// professional/room time with a constraint solver (see src/domain/engine).
+model WaitlistEntry {
+  id                   String         @id @default(cuid())
+  clinicId             String
+  patientId            String
+  specialtyId          String?
+  professionalId       String?
+  durationMinutes      Int            @db.SmallInt
+  earliestDate         DateTime       @db.Date
+  latestDate           DateTime       @db.Date
+  // Optional preferred local time window (minutes of day)
+  preferredStartMinute Int?           @db.SmallInt
+  preferredEndMinute   Int?           @db.SmallInt
+  requiresRoom         Boolean        @default(false)
+  // 1 (routine) … 3 (urgent); the solver maximises the total priority of placed entries.
+  priority             Int            @default(1) @db.SmallInt
+  notes                String?
+  status               WaitlistStatus @default(WAITING)
+  appointmentId        String?        @unique
+  createdById          String?
+  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(3)
+
+  clinic       Clinic        @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  specialty    Specialty?    @relation(fields: [specialtyId], references: [id], onDelete: SetNull)
+  professional Professional? @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  appointment  Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("WaitlistCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([clinicId, status, priority])
+}
