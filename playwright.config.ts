@@ -5,8 +5,8 @@ loadEnvConfig(process.cwd());
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${PORT}`;
-const testDatabaseUrl =
-  process.env.TEST_DATABASE_URL ?? "postgresql://clinicflow:clinicflow@localhost:5432/clinicflow_test?schema=public";
+// Read from `.env` only; tests/e2e/global-setup.ts fails with a clear message when it is missing.
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "";
 
 export default defineConfig({
   testDir: "tests/e2e",

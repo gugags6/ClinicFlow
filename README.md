@@ -72,6 +72,7 @@ cp .env.example .env
 
 Edit `.env`:
 - Set `PG_ADMIN_URL` to your PostgreSQL administrator account, e.g. `postgresql://postgres:<password>@localhost:5432/postgres`.
+- Choose a password for the app role and insert it after `clinicflow:` in both `DATABASE_URL` and `TEST_DATABASE_URL` (`db:setup` creates the role with it). The template ships without any password on purpose.
 - Set `AUTH_SECRET` (`npx auth secret`, or any long random string).
 - If your PostgreSQL runs on another port, adjust the port in `DATABASE_URL` and `TEST_DATABASE_URL`.
 
@@ -206,7 +207,7 @@ Docker is not required. If you prefer containers:
 - `docker compose up -d` starts only PostgreSQL (with the test database pre-created).
 - `docker compose --profile app up -d --build` also builds and runs the app, a migrate-and-seed job and the worker.
 
-Set `POSTGRES_HOST_PORT` / `APP_HOST_PORT` in `.env` if the default ports are taken.
+Before the first run, set `POSTGRES_PASSWORD` in `.env` and put the same password in `DOCKER_DATABASE_URL` (`postgresql://clinicflow:<password>@db:5432/clinicflow?schema=public`); Compose refuses to start without them. Point `DATABASE_URL`/`TEST_DATABASE_URL` at `localhost:${POSTGRES_HOST_PORT}` with that password to run the tools on the host. Set `POSTGRES_HOST_PORT` / `APP_HOST_PORT` in `.env` if the default ports are taken.
 
 ---
 

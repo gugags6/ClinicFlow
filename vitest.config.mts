@@ -3,11 +3,12 @@ import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
 const env = loadEnv("test", process.cwd(), "");
-const testDatabaseUrl =
-  env.TEST_DATABASE_URL ?? "postgresql://clinicflow:clinicflow@localhost:5432/clinicflow_test?schema=public";
+// No built-in default: credentials live only in `.env`. Integration global setup fails with a clear
+// message when TEST_DATABASE_URL is missing; unit tests do not need a database.
+const testDatabaseUrl = env.TEST_DATABASE_URL ?? "";
 
 // Global setup runs in the main process, where per-project `env` is not applied.
-process.env.CLINICFLOW_TEST_DATABASE_URL = testDatabaseUrl;
+if (testDatabaseUrl) process.env.CLINICFLOW_TEST_DATABASE_URL = testDatabaseUrl;
 
 const alias = { "@": path.resolve(process.cwd(), "src") };
 

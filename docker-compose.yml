@@ -4,7 +4,8 @@
 #   docker compose up -d                  -> PostgreSQL only (app/worker/tests run on the host)
 #   docker compose --profile app up -d    -> also builds and runs the app and the background worker
 #
-# Credentials below are development defaults only.
+# No credentials are stored here: set POSTGRES_PASSWORD and DOCKER_DATABASE_URL in `.env`
+# (see .env.example). Compose stops with an error if they are missing.
 name: clinicflow
 
 services:
@@ -13,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: clinicflow
-      POSTGRES_PASSWORD: clinicflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: clinicflow
     ports:
       - "${POSTGRES_HOST_PORT:-5432}:5432"
@@ -34,7 +35,7 @@ services:
       target: builder
     command: sh -c "npx prisma migrate deploy && npx prisma db seed"
     environment:
-      DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL in .env}
       SEED_CLINIC_TIMEZONE: ${SEED_CLINIC_TIMEZONE:-America/New_York}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
     depends_on:
@@ -50,7 +51,7 @@ services:
     ports:
       - "${APP_HOST_PORT:-3000}:3000"
     environment:
-      DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL in .env}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
       AUTH_TRUST_HOST: "true"
     depends_on:
@@ -66,7 +67,7 @@ services:
     command: npx tsx src/worker/index.ts
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL in .env}
       NOTIFICATION_TRANSPORT: mock
       MOCK_OUTBOX_DIR: /app/.data/mock-outbox
     volumes:

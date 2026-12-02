@@ -7,7 +7,7 @@ export function assertTestDatabaseUrl(url: string | undefined): string {
   if (!url || !/test/i.test(dbName)) {
     throw new Error(
       `Refusing to run destructive test setup against "${dbName || "<unset>"}". ` +
-        "Point TEST_DATABASE_URL at a dedicated test database whose name contains 'test'.",
+        "Set TEST_DATABASE_URL in .env (see .env.example) to a dedicated test database whose name contains 'test'.",
     );
   }
   return url;

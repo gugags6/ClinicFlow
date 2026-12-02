@@ -15,9 +15,7 @@ export default async function globalSetup() {
   loadEnvConfig(process.cwd());
   // Fresh random password for every run (seeded accounts and logins); never stored in the repo.
   process.env.E2E_PASSWORD = generateTestPassword();
-  const url = assertTestDatabaseUrl(
-    process.env.TEST_DATABASE_URL ?? "postgresql://clinicflow:clinicflow@localhost:5432/clinicflow_test?schema=public",
-  );
+  const url = assertTestDatabaseUrl(process.env.TEST_DATABASE_URL);
   const env = { ...process.env, DATABASE_URL: url, SEED_CLINIC_TIMEZONE: E2E.timeZone, SEED_DEMO_PASSWORD: E2E.password };
 
   execSync("npx prisma migrate deploy", { stdio: "inherit", env });

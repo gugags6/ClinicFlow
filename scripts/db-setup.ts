@@ -33,6 +33,13 @@ async function main() {
 
   const role = decodeURIComponent(app.username);
   const password = decodeURIComponent(app.password);
+  if (!password) {
+    console.error(
+      "DATABASE_URL has no password. Choose one for the app role and put it after the user name: " +
+        "postgresql://clinicflow:<password>@localhost:5432/clinicflow (same in TEST_DATABASE_URL).",
+    );
+    process.exit(1);
+  }
   const databases = [app, test].filter((u): u is URL => u !== null).map((u) => u.pathname.replace(/^\//, ""));
 
   const adminClient = new Client({ connectionString: admin.toString() });

@@ -27,9 +27,7 @@ const N = Number(arg("requests", "200"));
 const SCENARIO = arg("scenario", "all");
 const POOL = Number(arg("pool", "20"));
 
-const baseUrl = assertTestDatabaseUrl(
-  process.env.TEST_DATABASE_URL ?? "postgresql://clinicflow:clinicflow@localhost:5432/clinicflow_test?schema=public",
-);
+const baseUrl = assertTestDatabaseUrl(process.env.TEST_DATABASE_URL);
 const url = new URL(baseUrl);
 url.searchParams.set("connection_limit", String(POOL));
 url.searchParams.set("pool_timeout", "60");
