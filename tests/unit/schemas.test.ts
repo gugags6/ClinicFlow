@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { patientSchema } from "@/schemas/patient";
 import { createAppointmentSchema, cancelAppointmentSchema } from "@/schemas/appointment";
 import { availabilitySchema, createProfessionalSchema } from "@/schemas/professional";
+import { generateTestPassword } from "../test-credentials";
 
 const validPatient = {
   fullName: "Avery Sample",
@@ -80,15 +81,15 @@ describe("professional validation", () => {
   const valid = {
     name: "Dr. Example",
     email: "dr@example.com",
-    password: "Sufficient-pass-1",
+    password: generateTestPassword(),
     defaultDurationMinutes: "30",
     specialtyIds: [],
   };
 
   it("coerces the default duration and enforces the password policy", () => {
     expect(createProfessionalSchema.parse(valid).defaultDurationMinutes).toBe(30);
-    expect(createProfessionalSchema.safeParse({ ...valid, password: "short1" }).success).toBe(false);
-    expect(createProfessionalSchema.safeParse({ ...valid, password: "onlyletterslong" }).success).toBe(false);
+    expect(createProfessionalSchema.safeParse({ ...valid, password: "a".repeat(5) + "1" }).success).toBe(false);
+    expect(createProfessionalSchema.safeParse({ ...valid, password: "a".repeat(15) }).success).toBe(false);
   });
 
   it("validates availability windows", () => {

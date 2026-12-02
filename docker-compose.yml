@@ -36,7 +36,7 @@ services:
     environment:
       DATABASE_URL: postgresql://clinicflow:clinicflow@db:5432/clinicflow?schema=public
       SEED_CLINIC_TIMEZONE: ${SEED_CLINIC_TIMEZONE:-America/New_York}
-      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Demo-Password-123}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy

@@ -9,13 +9,16 @@
  */
 import { PrismaClient, type AppointmentStatus, type AppointmentType } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { addDays, timeToMinutes, todayDateString, weekdayOf, zonedTimeToUtc } from "../src/lib/time";
 
 const prisma = new PrismaClient();
 
 const CLINIC_SLUG = "demo-clinic";
 const TIMEZONE = process.env.SEED_CLINIC_TIMEZONE || "America/New_York";
-const PASSWORD = process.env.SEED_DEMO_PASSWORD || "Demo-Password-123";
+// No default password is stored in the repository: use SEED_DEMO_PASSWORD, or generate one.
+const PASSWORD = process.env.SEED_DEMO_PASSWORD || `Demo-${randomBytes(6).toString("hex")}-1`;
+const GENERATED_PASSWORD = !process.env.SEED_DEMO_PASSWORD;
 
 const PATIENT_NAMES = [
   "Avery Sample", "Jordan Placeholder", "Riley Example", "Casey Fictional", "Morgan Testcase", "Taylor Mockwell",
@@ -211,7 +214,10 @@ async function main() {
   });
 
   console.log(`Seeded demo clinic (${TIMEZONE}): ${professionals.length} professionals, ${patients.length} patients, ${created} appointments.`);
-  console.log(`Demo accounts (password: ${PASSWORD}): admin@clinicflow.test, reception@clinicflow.test, dr.lee@clinicflow.test`);
+  console.log(`Demo accounts: admin@clinicflow.test, reception@clinicflow.test, dr.lee@clinicflow.test`);
+  console.log(GENERATED_PASSWORD
+    ? `Generated demo password (shown once, not stored): ${PASSWORD}`
+    : "Demo password: the value of SEED_DEMO_PASSWORD");
 }
 
 main()

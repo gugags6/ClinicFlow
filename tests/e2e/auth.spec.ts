@@ -11,7 +11,7 @@ test.describe("authentication and authorization", () => {
   test("rejects invalid credentials", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(E2E.reception);
-    await page.getByLabel("Password").fill("wrong-password-1");
+    await page.getByLabel("Password").fill(`${E2E.password}-wrong`);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password" })).toBeVisible();
     await expect(page).toHaveURL(/\/login/);

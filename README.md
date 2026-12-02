@@ -96,7 +96,9 @@ The seed creates **fictional** records only:
 - phone numbers are in the fictional 555-01xx range
 - notes state that each record is fictional
 
-Password for every account: `SEED_DEMO_PASSWORD` (default `Demo-Password-123`).
+Password for every account: the value of `SEED_DEMO_PASSWORD` in `.env`. If it is empty, the seed generates a random password and prints it once in the terminal (no password is stored in the repository).
+
+> Never commit or upload `.env`: it holds your local secrets (it is git-ignored). Share the code from the Git repository, not the working folder.
 
 | Role | Email |
 |---|---|

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { addDays, startOfWeek, timeToMinutes, todayDateString } from "@/lib/time";
 import type { Actor } from "@/types";
 import { assertTestDatabaseUrl } from "../test-database";
+import { TEST_PASSWORD } from "../test-credentials";
 
 export const TZ = "America/New_York";
 
@@ -20,7 +21,7 @@ export function nextMonday(): string {
   return startOfWeek(addDays(todayDateString(TZ), 7));
 }
 
-const passwordHash = bcrypt.hashSync("Test-Password-1", 4);
+const passwordHash = bcrypt.hashSync(TEST_PASSWORD, 4);
 
 async function createUser(clinicId: string, role: Role, name: string, email: string) {
   return prisma.user.create({ data: { clinicId, role, name, email, passwordHash } });

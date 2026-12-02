@@ -6,6 +6,7 @@ import { appointmentService } from "@/services/appointment.service";
 import { professionalService, specialtyService } from "@/services/professional.service";
 import { userService } from "@/services/user.service";
 import { appointmentInput, createFixture, resetDatabase, type Fixture } from "./helpers";
+import { TEST_PASSWORD } from "../test-credentials";
 
 let f: Fixture;
 
@@ -19,7 +20,7 @@ afterAll(() => prisma.$disconnect());
 const newProfessional = (overrides: Record<string, unknown> = {}) => ({
   name: "Dr. New Hire",
   email: "new.hire@test.local",
-  password: "Strong-password-1",
+  password: TEST_PASSWORD,
   licenseNumber: "LIC-77",
   phone: "",
   bio: "",
@@ -40,10 +41,10 @@ describe("professional registration", () => {
 
     const user = await prisma.user.findUniqueOrThrow({ where: { id: stored.userId } });
     expect(user.role).toBe("PROFESSIONAL");
-    expect(await bcrypt.compare("Strong-password-1", user.passwordHash)).toBe(true);
+    expect(await bcrypt.compare(TEST_PASSWORD, user.passwordHash)).toBe(true);
 
     // The new account can sign in and resolves to its professional profile.
-    const authenticated = await userService.authenticate("new.hire@test.local", "Strong-password-1");
+    const authenticated = await userService.authenticate("new.hire@test.local", TEST_PASSWORD);
     expect(authenticated?.professionalId).toBe(professional.id);
   });
 

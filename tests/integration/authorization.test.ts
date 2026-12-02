@@ -7,6 +7,7 @@ import { dashboardService } from "@/services/dashboard.service";
 import { roomService } from "@/services/room.service";
 import { userService } from "@/services/user.service";
 import { appointmentInput, createFixture, resetDatabase, type Fixture } from "./helpers";
+import { TEST_PASSWORD, generateTestPassword } from "../test-credentials";
 
 let f: Fixture;
 
@@ -21,15 +22,15 @@ afterAll(() => prisma.$disconnect());
 
 describe("authentication", () => {
   it("authenticates valid credentials and rejects invalid ones", async () => {
-    expect(await userService.authenticate("ADMIN@test.local", "Test-Password-1")).toMatchObject({ role: "ADMIN" });
-    expect(await userService.authenticate("admin@test.local", "wrong-password")).toBeNull();
-    expect(await userService.authenticate("nobody@test.local", "Test-Password-1")).toBeNull();
+    expect(await userService.authenticate("ADMIN@test.local", TEST_PASSWORD)).toMatchObject({ role: "ADMIN" });
+    expect(await userService.authenticate("admin@test.local", generateTestPassword())).toBeNull();
+    expect(await userService.authenticate("nobody@test.local", TEST_PASSWORD)).toBeNull();
     expect(await userService.authenticate("not-an-email", "x")).toBeNull();
   });
 
   it("refuses deactivated accounts, both at sign-in and for existing sessions", async () => {
     await userService.setActive(f.admin, f.reception.userId, false);
-    expect(await userService.authenticate("reception@test.local", "Test-Password-1")).toBeNull();
+    expect(await userService.authenticate("reception@test.local", TEST_PASSWORD)).toBeNull();
     expect(await userService.resolveActor(f.reception.userId)).toBeNull();
   });
 
@@ -40,7 +41,7 @@ describe("authentication", () => {
 
 describe("role-based authorization in services", () => {
   it("lets only administrators manage users and rooms", async () => {
-    const input = { name: "New Staff", email: "staff@test.local", role: "RECEPTIONIST", password: "Strong-password-1" };
+    const input = { name: "New Staff", email: "staff@test.local", role: "RECEPTIONIST", password: generateTestPassword() };
     await expect(userService.create(f.reception, input)).rejects.toBeInstanceOf(ForbiddenError);
     await expect(userService.create(f.proA.actor, input)).rejects.toBeInstanceOf(ForbiddenError);
     await expect(userService.create(f.admin, input)).resolves.toMatchObject({ role: "RECEPTIONIST" });

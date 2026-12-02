@@ -5,6 +5,7 @@ import { loadEnvConfig } from "@next/env";
 import { assertTestDatabaseUrl } from "../test-database";
 import { todayDateString, zonedTimeToUtc } from "../../src/lib/time";
 import { E2E } from "./fixtures";
+import { generateTestPassword } from "../test-credentials";
 
 /**
  * Prepares the isolated e2e database: applies migrations, clears it, loads the fictional demo seed and
@@ -12,6 +13,8 @@ import { E2E } from "./fixtures";
  */
 export default async function globalSetup() {
   loadEnvConfig(process.cwd());
+  // Fresh random password for every run (seeded accounts and logins); never stored in the repo.
+  process.env.E2E_PASSWORD = generateTestPassword();
   const url = assertTestDatabaseUrl(
     process.env.TEST_DATABASE_URL ?? "postgresql://clinicflow:clinicflow@localhost:5432/clinicflow_test?schema=public",
   );
