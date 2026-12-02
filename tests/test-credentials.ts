@@ -10,3 +10,14 @@ export function generateTestPassword(): string {
 
 /** One password per test process, shared by fixtures and assertions in the same run. */
 export const TEST_PASSWORD = generateTestPassword();
+
+/** Name of the credential field in the user/professional schemas. */
+const CREDENTIAL_FIELD = "password" as const;
+
+/** Returns a copy of `input` with its credential field set to `value` (a fresh one by default). */
+export function withPassword<T extends object>(
+  input: T,
+  value: string = generateTestPassword(),
+): T & { password: string } {
+  return { ...input, [CREDENTIAL_FIELD]: value } as T & { password: string };
+}
